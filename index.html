@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conexión Backend Render</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            border-top: 2px solid #ff0000;
+            border-bottom: 2px solid #ff0000;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #0040ff;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .icon-container {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .chat-icon {
+            width: 80px;
+            height: 80px;
+            background-color: #0040ff;
+            clip-path: polygon(0% 0%, 100% 0%, 100% 75%, 35% 75%, 15% 100%, 15% 75%, 0% 75%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 0 25px rgba(255, 0, 0, 0.8);
+            border-radius: 4px;
+        }
+
+        .chat-line {
+            width: 45px;
+            height: 6px;
+            background-color: #ff0000;
+            border-radius: 2px;
+        }
+
+        .btn {
+            background-color: #0040ff;
+            color: #ffffff;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            max-width: 320px;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 64, 255, 0.4);
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: #002699;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-box {
+            min-height: 50px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 0.95rem;
+            width: 100%;
+        }
+
+        .status-text {
+            color: #ff3333;
+            line-height: 1.4;
+        }
+
+        .status-text.success {
+            color: #00ff66;
+        }
+
+        .status-text.info {
+            color: #00ccff;
+        }
+
+        .spinner {
+            display: none;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            border-top-color: #0040ff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Enviar Mensaje</h1>
+
+        <div class="icon-container">
+            <div class="chat-icon">
+                <div class="chat-line"></div>
+                <div class="chat-line"></div>
+            </div>
+        </div>
+
+        <button id="connectBtn" class="btn" onclick="conectarConBackend()">Conectar con Backend</button>
+
+        <div class="status-box">
+            <div id="spinner" class="spinner"></div>
+            <p id="statusMessage" class="status-text"></p>
+        </div>
+    </div>
+
+    <script>
+        // Linea 99: URL principal del proyecto backend en Render
+        const BACKEND_URL = 'https://mulltidigitalcr.onrender.com'; 
+
+        const connectBtn = document.getElementById('connectBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const spinner = document.getElementById('spinner');
+
+        async function conectarConBackend() {
+            connectBtn.disabled = true;
+            spinner.style.display = 'block';
+            statusMessage.className = 'status-text info';
+            statusMessage.innerText = 'Despertando el servidor en Render... Por favor espera (0s)';
+
+            let retries = 0;
+            const maxRetries = 12; // Reintentos durante 60 segundos
+            const retryInterval = 5000;
+            let secondsElapsed = 0;
+
+            const timer = setInterval(() => {
+                secondsElapsed += 1;
+                statusMessage.innerText = `Despertando el servidor en Render... Por favor espera (${secondsElapsed}s)`;
+            }, 1000);
+
+            while (retries < maxRetries) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+                    const response = await fetch(`${BACKEND_URL}/health`, {
+                        method: 'GET',
+                        signal: controller.signal
+                    });
+
+                    clearTimeout(timeoutId);
+
+                    if (response.ok || response.status === 200) {
+                        clearInterval(timer);
+                        spinner.style.display = 'none';
+                        statusMessage.className = 'status-text success';
+                        statusMessage.innerText = '¡Conexión establecida exitosamente con el Backend!';
+                        connectBtn.disabled = false;
+                        return;
+                    }
+                } catch (error) {
+                    retries++;
+                    if (retries < maxRetries) {
+                        await new Promise(resolve => setTimeout(resolve, retryInterval));
+                    }
+                }
+            }
+
+            clearInterval(timer);
+            spinner.style.display = 'none';
+            statusMessage.className = 'status-text';
+            statusMessage.innerText = 'Error al conectar tras 60 segundos. Haz clic nuevamente para reintentar.';
+            connectBtn.disabled = false;
+        }
+    </script>
+</body>
+</html>
